@@ -1,4 +1,4 @@
-import { EllipsisVertical } from "lucide-react";
+import { EllipsisVertical, Pen, Star } from "lucide-react";
 
 export default function CardBank({
   title = "SAVINGS BANK",
@@ -82,11 +82,11 @@ export default function CardBank({
         </div>
       </div>
       {redirect && <a href={"/savings/" + number} aria-label="Ver cuenta" className="absolute inset-0 z-[1] rounded-xl" />}
-      {primary && <span className="absolute top-2 right-12 z-10 rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold text-gray-800">Principal</span>}
+      {primary && <span className="absolute top-2 right-12 rounded-full py-2 text-xs font-semibold text-gray-800"><Star size={20}/></span>}
       {onEdit && (
         <button type="button" aria-label={editLabel} onClick={onEdit}
-          className="absolute top-2 right-2 z-10 rounded-full bg-white/80 p-1 text-gray-800 hover:bg-white">
-          <EllipsisVertical size={20} />
+          className="absolute top-2 right-2 rounded-full  p-2 text-gray-800 hover:bg-white">
+          <Pen size={20} />
         </button>
       )}
     </div>
