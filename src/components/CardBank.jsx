@@ -81,7 +81,7 @@ export default function CardBank({
           </div>
         </div>
       </div>
-      {redirect && <a href={"/savings/" + number} aria-label="Ver cuenta" className="absolute inset-0 z-[1] rounded-xl" />}
+      {redirect && <a href={"/savings/" + number} aria-label="Ver cuenta" className="absolute inset-0 z-[0] rounded-xl" />}
       {primary && <span className="absolute top-2 right-12 rounded-full py-2 text-xs font-semibold text-gray-800"><Star size={20}/></span>}
       {onEdit && (
         <button type="button" aria-label={editLabel} onClick={onEdit}
