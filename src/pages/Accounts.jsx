@@ -3,8 +3,8 @@ import CardBank from "../components/CardBank";
 import CardNew from "../components/CardNew";
 import Navbar from "../components/Navbar";
 import useUser from "../hook/useUser";
-import { LucideX } from "lucide-react";
-import { createAccount, ExistAccountInDataBase, removeAccountForOwner } from "../firebase/database";
+import { LucideX, Star } from "lucide-react";
+import { createAccount, ExistAccountInDataBase, getPrimaryAccountNumber, removeAccountForOwner, setPrimaryAccountNumber, updateAccount } from "../firebase/database";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../firebase/database";
 import { Chips } from "primereact/chips";
@@ -40,6 +40,8 @@ export default function Accounts(){
     const [accountCurrency, setAccountCurrency] = useState("EUR");
     const [accountToRemove, setAccountToRemove] = useState(null);
     const [removing, setRemoving] = useState(false);
+    const [editingAccount, setEditingAccount] = useState(null);
+    const [primaryNumber, setPrimaryNumber] = useState(null);
     
 
     useEffect(() => {
@@ -56,6 +58,13 @@ export default function Accounts(){
     useEffect(() => {
         if (newCard !== undefined) setShowForm(true);
     }, [newCard]);
+
+    useEffect(() => {
+        if (!currentUser?.email) return;
+        getPrimaryAccountNumber(currentUser.email)
+            .then(setPrimaryNumber)
+            .catch((error) => console.error("Error al cargar la cuenta principal:", error));
+    }, [currentUser.email]);
 
     const addAccountInDataBase = async () =>{
         if (await ExistAccountInDataBase(numberAccount)) {
@@ -126,9 +135,72 @@ export default function Accounts(){
         }
     }
 
+    const resetForm = () => {
+        setColorRGB({ r: 145, g: 110, b: 0 });
+        setColorCard("145,110,0");
+        setDescriptionCard(null);
+        setTarget(1000);
+        setAccountCurrency("EUR");
+        setOwners([]);
+    }
+
+    const openCreate = () => {
+        resetForm();
+        setEditingAccount(null);
+        setShowForm(true);
+    }
+
+    const openEdit = (card) => {
+        const color = card.color || "145,110,0";
+        const [r, g, b] = color.split(",").map(Number);
+        setColorRGB({ r, g, b });
+        setColorCard(color);
+        setDescriptionCard(card.description ?? null);
+        setTarget(card.target ?? 1000);
+        setAccountCurrency(card.currency || "EUR");
+        setOwners(card.owners.filter((owner) => owner !== currentUser.email));
+        setEditingAccount(card);
+        setShowForm(true);
+    }
+
+    const closePanel = () => {
+        setShowForm(false);
+        setEditingAccount(null);
+    }
+
+    const saveAccountChanges = async () => {
+        if (!editingAccount) return;
+        try {
+            await updateAccount(editingAccount.accountRef, {
+                description: descriptionCard,
+                color: colorCard,
+                currency: accountCurrency,
+                target,
+                owners: [currentUser.email, ...owners.filter((owner) => owner !== currentUser.email)],
+            });
+            closePanel();
+            toast.current?.show({ severity: "success", summary: "Cuenta actualizada", life: 3000 });
+        } catch (error) {
+            console.error("Error al actualizar la cuenta:", error);
+            toast.current?.show({ severity: "error", summary: "Error", detail: "No se pudo guardar los cambios.", life: 5000 });
+        }
+    }
+
     const changeColorCard = (e) =>{
         setColorRGB(e.value)
         setColorCard(`${e.value.r},${e.value.g},${e.value.b}`)
+    }
+
+    const markAsPrimary = async () => {
+        if (!editingAccount) return;
+        try {
+            await setPrimaryAccountNumber(currentUser.email, editingAccount.number);
+            setPrimaryNumber(editingAccount.number);
+            toast.current?.show({ severity: "success", summary: "Cuenta principal actualizada", detail: `${editingAccount.description || editingAccount.number} se seleccionará por defecto`, life: 3000 });
+        } catch (error) {
+            console.error("Error al marcar la cuenta principal:", error);
+            toast.current?.show({ severity: "error", summary: "Error", detail: "No se pudo marcar como cuenta principal", life: 3000 });
+        }
     }
 
     const confirmRemoval = async () => {
@@ -137,6 +209,7 @@ export default function Accounts(){
         try {
             const action = await removeAccountForOwner(accountToRemove.accountRef, currentUser.email, accountToRemove.action);
             setAccountToRemove(null);
+            closePanel();
             toast.current?.show({
                 severity: "success",
                 summary: action === "leave" ? "Has salido de la cuenta" : "Cuenta eliminada",
@@ -178,6 +251,9 @@ export default function Accounts(){
         }
     }
 
+    const removalAction = editingAccount?.owners.some((owner) => owner !== currentUser.email) ? "leave" : "delete";
+    const isPrimary = !!editingAccount && primaryNumber === editingAccount.number;
+
     return(
         <>
             <Toast ref={toast} />
@@ -204,17 +280,11 @@ export default function Accounts(){
                     <div className={cards ? "flex flex-wrap gap-7 md:mt-0 mt-[64px] py-5 sm:px-5 md:p-5 md:justify-start justify-center" : "flex justify-center items-center h-screen"}>
                         <div className={cards ? "flex flex-wrap gap-5 justify-center items-center sm:justify-start sm:items-start" : "flex justify-center items-center h-screen"}>
                               {cards ? cards.map((card) => (
-                                <div key={card.accountRef.id} className="flex flex-col items-center gap-2">
-                                    <CardBank number={card.number} description={card.description} createDate={card.createAccount} color={card.color}/>
-                                    <button type="button" className="text-sm text-red-700 hover:underline"
-                                        onClick={() => setAccountToRemove({ ...card, action: card.owners.filter((owner) => owner !== currentUser.email).length > 0 ? "leave" : "delete" })}>
-                                        {card.owners.filter((owner) => owner !== currentUser.email).length > 0 ? "Salir de la cuenta" : "Eliminar cuenta"}
-                                        <span className="sr-only"> {card.description || card.number}</span>
-                                    </button>
-                                </div>
+                                <CardBank key={card.accountRef.id} number={card.number} description={card.description} createDate={card.createAccount} color={card.color}
+                                    primary={primaryNumber === card.number} onEdit={() => openEdit(card)} editLabel={`Editar cuenta ${card.description || card.number}`} />
                               )) : <ProgressSpinner />}
                         <div hidden={cards ? false : true}>
-                            <CardNew click={setShowForm} value={!showForm}/>
+                            <CardNew click={openCreate} value={!showForm}/>
                         </div>
                         </div>
 
@@ -222,13 +292,13 @@ export default function Accounts(){
                         {/** Panel para crear una nueva tarjeta */}
                         <div className={showForm ? "animate-slide-in-right flex flex-col top-0 z-2 right-0 border fixed w-full sm:w-95 h-full bg-white border-gray-300 shadow-lg  rounded-l-xl" : "hidden"}>
                             <div className="flex justify-between items-center border-b border-gray-300 p-5">
-                                <h2 className="text-nowrap text-xl h2-custom">Crear nueva tarjeta</h2>
-                                <button className="duration-500 hover:rotate-90"  onClick={newCard ? () =>window.location.replace("/accounts") : () => setShowForm(!showForm)}>
+                                <h2 className="text-nowrap text-xl h2-custom">{editingAccount ? "Editar cuenta" : "Crear nueva tarjeta"}</h2>
+                                <button className="duration-500 hover:rotate-90"  onClick={newCard ? () =>window.location.replace("/accounts") : closePanel}>
                                     <LucideX />
                                 </button>
                             </div>
                             <div className="px-5 flex flex-col gap-4 overflow-y-scroll h-full my-5">
-                            <CardBank title="Nueva tarjeta" color={colorCard} redirect={false} number={numberAccount} description={descriptionCard} createDate={new Date().toLocaleDateString()}/>
+                            <CardBank title={editingAccount ? "Cuenta" : "Nueva tarjeta"} color={colorCard} redirect={false} number={editingAccount ? editingAccount.number : numberAccount} description={descriptionCard} createDate={editingAccount ? editingAccount.createAccount : new Date().toLocaleDateString()}/>
                                 <div className="flex border border-gray-300 min-h-14 justify-between items-center px-5 rounded-md">
                                     <p className="text-gray-600">Cambia el color de la tarjeta:</p>
                                     <ColorPicker pt={{input : {className : 'right-0'}}} format="rgb" value={colorRGB} onChange={changeColorCard} />
@@ -246,7 +316,20 @@ export default function Accounts(){
                                     container : {className : 'flex flex-col-reverse gap-3'}}} allowDuplicate="false" id="miembros" separator="," unstyled="true" placeholder="ej: email@gmail.com" value={owners} onChange={addMember} />
                             <div className="flex flex-col gap-3">
                                 {/*<button onClick={() => console.log(owners)}>click</button>*/}
-                                <button type="button" onClick={addAccountInDataBase} className="bg-black hover:bg-neutral-800 text-white py-4 px-8 rounded-xl">Crear nueva tarjeta</button>
+                                <button type="button" onClick={editingAccount ? saveAccountChanges : addAccountInDataBase} className="bg-black hover:bg-neutral-800 text-white py-4 px-8 rounded-xl">{editingAccount ? "Guardar cambios" : "Crear nueva tarjeta"}</button>
+                                {editingAccount && (
+                                    <button type="button" onClick={markAsPrimary} disabled={isPrimary}
+                                        className="flex items-center justify-center gap-2 border border-gray-300 rounded-xl py-3 px-8 text-gray-700 hover:bg-gray-100 disabled:opacity-60 disabled:cursor-default">
+                                        <Star size={18} fill={isPrimary ? "currentColor" : "none"} />
+                                        {isPrimary ? "Cuenta principal" : "Marcar como cuenta principal"}
+                                    </button>
+                                )}
+                                {editingAccount && (
+                                    <button type="button" className="text-sm text-red-700 hover:underline"
+                                        onClick={() => setAccountToRemove({ ...editingAccount, action: removalAction })}>
+                                        {removalAction === "leave" ? "Salir de la cuenta" : "Eliminar cuenta"}
+                                    </button>
+                                )}
                             </div>
                             </div>
                         </div>

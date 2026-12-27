@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Navbar from "../components/Navbar.jsx";
 import { Dropdown } from "primereact/dropdown";
 import { arrayUnion, collection, doc, getDocs, onSnapshot, query, updateDoc, where } from "firebase/firestore";
-import { db } from "../firebase/database.jsx";
+import { db, getPrimaryAccountNumber } from "../firebase/database.jsx";
 import useUser from "../hook/useUser.jsx";
 import 'primeicons/primeicons.css';
 import Header from "../components/Header.jsx";
@@ -37,6 +37,14 @@ export default function Loans() {
     const [selectedLoans, setSelectedLoans] = useState(null);
     const [viewAllloans, setViewAllLoans] = useState(false)
     const [payTotal, setPayTotal] = useState(0)
+
+    //Sin cuenta en la URL, se selecciona la cuenta principal del usuario
+    useEffect(() => {
+        if (numberAccount || !currentUser?.email) return;
+        getPrimaryAccountNumber(currentUser.email)
+            .then((number) => { if (number) setSelectedAccount((prev) => prev ?? number); })
+            .catch((error) => console.error("Error al cargar la cuenta principal:", error));
+    }, [currentUser?.email, numberAccount]);
     const currency = loans[0]?.currency || "EUR";
 
         useEffect(() => {

@@ -36,5 +36,5 @@ test("el gráfico agrupa solo los meses elegidos, con importes finitos", () => {
         { name: "Ene 2024", Ingresos: 150.5, Retiros: 50, Prestamos: 30, Beneficios: 20 },
         { name: "Feb 2025", Ingresos: 0, Retiros: 0, Prestamos: 0, Beneficios: 0 },
     ]);
-    assert.deepEqual(getMonthlyData(movements, []), []);
+    assert.deepEqual(getMonthlyData(movements, []), []); 
 });

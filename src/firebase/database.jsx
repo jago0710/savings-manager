@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, addDoc, collection, where, query, getDocs, updateDoc, runTransaction } from "firebase/firestore";
+import { getFirestore, addDoc, collection, doc, where, query, getDocs, updateDoc, runTransaction } from "firebase/firestore";
 import { planAccountRemoval } from "../utils/accountRemoval";
 
 const firebaseConfig = {
@@ -13,6 +13,20 @@ const firebaseConfig = {
 }
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+
+export const updateAccount = (accountRef, data) => updateDoc(accountRef, data);
+
+//Replaces the whole goals list so goals can be created, edited and deleted
+export const setAccountGoals = (accountDocId, goals) =>
+    updateDoc(doc(db, "ACCOUNTS", accountDocId), { goals });
+
+//The primary account is a per-user preference stored in the USERS document
+export const getPrimaryAccountNumber = async (email) => {
+    const userDoc = await getUserByEmail(email);
+    return userDoc?.data().primaryAccount ?? null;
+}
+
+export const setPrimaryAccountNumber = (email, number) => updateUserByEmail(email, { primaryAccount: number });
 
 export const removeAccountForOwner = (accountRef, email, expectedAction) =>
     runTransaction(db, async (transaction) => {

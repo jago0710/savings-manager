@@ -6,6 +6,7 @@ import useUser from "../hook/useUser.jsx";
 import { useParams } from "react-router";
 import { ProgressSpinner } from 'primereact/progressspinner';
 import { InputNumber } from "primereact/inputnumber";
+import { InputText } from "primereact/inputtext";
 import { Button } from "primereact/button";
 import { Dialog } from "primereact/dialog";
 import { Dropdown } from "primereact/dropdown";
@@ -13,7 +14,7 @@ import { Toast } from 'primereact/toast';
 import { ScrollTop } from "primereact/scrolltop";
 import { confirmDialog, ConfirmDialog } from "primereact/confirmdialog";
 import ButtonTop from "../components/ButtonTop.jsx";
-import { ArrowUpRight, HandCoins, Handshake, PiggyBank, BanknoteArrowDown, ArrowDownLeft, CalendarDays, FileText, ArrowRightLeft, Banknote, TrendingUp, TrendingDown, LayoutDashboard } from "lucide-react";
+import { ArrowUpRight, HandCoins, Handshake, PiggyBank, BanknoteArrowDown, ArrowDownLeft, CalendarDays, FileText, ArrowRightLeft, Banknote, TrendingUp, TrendingDown, LayoutDashboard, MessageSquare } from "lucide-react";
 import { Tag } from "primereact/tag"
 import CardBank from "../components/CardBank.jsx";
 import CardNew from "../components/CardNew.jsx";
@@ -35,8 +36,11 @@ export default function Savings() {
   const [inputValue, setInputValue] = useState();
   const [showDialog, setShowDialog] = useState(false);
   const [typeMovement, setTypeMovement] = useState("Ingresar")
+  const [commentMovement, setCommentMovement] = useState("");
   const [detailMovement, setDetailMoviment] = useState();
   const [viewModalMovement, setViewModalMovement] = useState(false);
+  const [showQuickActions, setShowQuickActions] = useState(false);
+
 
   const movementsOptions = [
     {label: "Ingresar", value: "Ingresar"},
@@ -52,7 +56,7 @@ export default function Savings() {
         if (!querySnapshot.empty) {
           const docData =  querySnapshot.docs[0].data();
           const movements = Array.isArray(docData.movements) ? docData.movements : [];
-          setCountSavings({ ...docData, movements });
+          setCountSavings({ ...docData, movements, accountDocId: querySnapshot.docs[0].id });
           
           setTotalMoney(parseFloat(docData.movements[docData.movements.length - 1].total));
         }
@@ -156,6 +160,7 @@ export default function Savings() {
       date: today.toLocaleDateString(),
       timestamp: today.toISOString(),
       description: type,
+      comment: commentMovement.trim(),
       amount: typeMovement === "Ingresar" ? amount : -amount,
       total: newTotal,
       "user": user?.displayName,
@@ -171,6 +176,8 @@ export default function Savings() {
     }));
 
     setInputValue("");
+    setCommentMovement("");
+    setShowQuickActions(false);
     // Aquí podrías agregar la lógica para actualizar en Firebase también
   };
 
@@ -236,6 +243,7 @@ const addMovementToFirestore = async (newMovement) => {
     );
   }
 
+
   const viewMovement = (movement) => {
     setDetailMoviment(movement)
     setViewModalMovement(true)
@@ -285,6 +293,12 @@ const addMovementToFirestore = async (newMovement) => {
             }
           }
 
+  // En móvil el panel de acciones rápidas se muestra como modal
+  const isMobile = screen.width < 768;
+  const renderQuickActions = (panel) => isMobile
+    ? <Dialog header="Acciones Rápidas" visible={showQuickActions} onHide={() => setShowQuickActions(false)} className="w-[95vw] max-w-md">{panel}</Dialog>
+    : panel;
+
   return (
     <section className="sm:grid md:flex overflow-auto bg-gray-50">
       <Navbar page="MOVIMIENTOS"/>
@@ -310,10 +324,10 @@ const addMovementToFirestore = async (newMovement) => {
           <div className="md:hidden">
             <ul className="flex flex-row justify-between gap-2">
               <li>
-                <a href="" className="text-wrap flex flex-col items-center justify-center border-1 border-gray-300 bg-white p-2 rounded-xl">
+                <button type="button" onClick={() => setShowQuickActions(true)} className="text-wrap flex flex-col items-center justify-center border-1 border-gray-300 bg-white p-2 rounded-xl">
                   <ArrowRightLeft></ArrowRightLeft>
                   <p className="text-[10px] text-center">Realizar movimiento</p>
-                </a>
+                </button>
               </li>
               <li>
                 <a href="" className="text-wrap flex flex-col items-center justify-center border-1 border-gray-300 bg-white p-2 rounded-xl">
@@ -336,6 +350,7 @@ const addMovementToFirestore = async (newMovement) => {
             </ul>
           </div>
           {/**ACCIONES RÁPIDAS PAR INGRESAR DINERO O RETIRAR */}
+          {renderQuickActions(
           <div className="border border-gray-300 rounded-lg p-4 flex gap-2 flex-col bg-white">
             <p className="font-semibold text-2xl mb-2">Acciones Rápidas</p>
             <div className="grid gap-2 sm:grid-cols-1 lg:grid-cols-1 ">
@@ -343,6 +358,7 @@ const addMovementToFirestore = async (newMovement) => {
                 <Dropdown className="w-full md:w-1/2" value={typeMovement} placeholder="Seleccionar una opción" onChange={(e) => setTypeMovement(e.value)} options={movementsOptions} optionLabel="label"  />
                 <InputNumber className="p-inputtext-md w-full" inputStyle={{width: '100%'}} placeholder="Ingresa una cantidad..." value={inputValue} onValueChange={(e) => setInputValue(e.value)} step={0.25} showButtons mode="currency" currency={currency} locale={getCurrencyLocale(currency)} decrementButtonClassName="p-button-secondary" incrementButtonClassName="p-button-secondary" min={0} />
               </div>
+              <InputText className="w-full" placeholder="Comentario (opcional)" maxLength={200} value={commentMovement} onChange={(e) => setCommentMovement(e.target.value)} />
               <div className="flex flex-col gap-2">
               <Toast position={screen.width < 500 ? "top-center" : "top-right"} ref={toast} />
               <ConfirmDialog position="top" />
@@ -362,14 +378,14 @@ const addMovementToFirestore = async (newMovement) => {
             </Dialog>
               </div>
             </div>
-          </div>
+          </div>)}
         </div>
         {screen.width > 550 ? 
         <div className="border border-gray-300 bg-white rounded-lg p-4 w-full">
           <p className="font-semibold text-2xl mb-5">Historial de movimientos</p>
           <div className="grid grid-cols-4 md:grid-cols-5 border-b border-b-gray-300 pb-5 text-center">
             <p>Fecha</p>
-            <p className="hidden md:block">Descripción</p>
+            <p className="hidden md:block">Tipo</p>
             <p>Monto</p>
             <p>Total</p>
             <p>Usuario</p>
@@ -455,10 +471,18 @@ const addMovementToFirestore = async (newMovement) => {
 
                   <div className="flex flex-row justify-between items-center">
                     <span className="flex flex-row text-sm gap-1.5">
-                      <FileText strokeWidth="1.5" size={20}/>Descripción
+                      <FileText strokeWidth="1.5" size={20}/>Tipo
                     </span>
                     <p>{detailMovement.description}</p>
                   </div>
+
+                  {detailMovement.comment &&
+                  <div className="flex flex-row justify-between items-start gap-4">
+                    <span className="flex flex-row text-sm gap-1.5 shrink-0">
+                      <MessageSquare strokeWidth="1.5" size={20}/>Comentario
+                    </span>
+                    <p className="text-right break-words">{detailMovement.comment}</p>
+                  </div>}
 
                   <div className="flex flex-row justify-between items-center border-b border-gray-100 pb-2">
                     <span className="flex flex-row text-sm gap-1.5">

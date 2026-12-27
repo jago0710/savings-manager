@@ -1,5 +1,3 @@
-import 'primereact/resources/themes/lara-light-blue/theme.css'
-import 'primereact/resources/themes/lara-light-blue/theme.css'
 import 'primeicons/primeicons.css'
 
 import { createRoot } from 'react-dom/client'

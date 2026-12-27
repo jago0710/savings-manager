@@ -1,3 +1,5 @@
+import { EllipsisVertical } from "lucide-react";
+
 export default function CardBank({
   title = "SAVINGS BANK",
   number = "424242424242",
@@ -6,13 +8,15 @@ export default function CardBank({
   description = "--:--",
   redirect = true,
   isFromMoviment,
+  primary = false,
+  onEdit,
+  editLabel = "Editar cuenta",
 }) {
   const backgroundImage = `linear-gradient(145deg, rgba(${color},0.50) 12%, rgba(${color},0.70) 25%, rgba(${color},0.50) 62%)`;
   const background = `linear-gradient(145deg, rgba(${color},0.30) 12%, rgba(${color},0.50) 25%, rgba(${color},0.30) 62%)`;
 
   return (
-    <a
-      href={redirect ? "/savings/" + number : undefined}
+    <div
       className="
         relative 
         w-[313px]
@@ -29,10 +33,7 @@ export default function CardBank({
         transition-all 
         duration-300 
         ease-in 
-        hover:rotate-[1deg] 
-        hover:rotate-y-[10deg] 
-        hover:scale-105 
-        hover:shadow-[0_6px_6px_#ccc]
+        hover:scale-103
       "
     >
       <div
@@ -80,6 +81,14 @@ export default function CardBank({
           </div>
         </div>
       </div>
-    </a>
+      {redirect && <a href={"/savings/" + number} aria-label="Ver cuenta" className="absolute inset-0 z-[1] rounded-xl" />}
+      {primary && <span className="absolute top-2 right-12 z-10 rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold text-gray-800">Principal</span>}
+      {onEdit && (
+        <button type="button" aria-label={editLabel} onClick={onEdit}
+          className="absolute top-2 right-2 z-10 rounded-full bg-white/80 p-1 text-gray-800 hover:bg-white">
+          <EllipsisVertical size={20} />
+        </button>
+      )}
+    </div>
   );
 }

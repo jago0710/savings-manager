@@ -5,13 +5,14 @@ import { Knob } from 'primereact/knob';
 import { Dropdown } from 'primereact/dropdown';
 import useUser from "../hook/useUser";
 import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
-import { db } from "../firebase/database";
+import { db, getPrimaryAccountNumber } from "../firebase/database";
 import Header from "../components/Header";
 import TableDashboard from "../components/TableDashboard";
 import { Toast } from "primereact/toast";
 import { useParams } from "react-router";
 import { Recharts } from "../components/Recharts";
 import useCurrentDate from "../hook/useCurrentDate";
+import GoalsPanel from "../components/GoalsPanel";
 
 export default function Dashboard() {
     const currentUser = useUser();
@@ -19,6 +20,8 @@ export default function Dashboard() {
     const now = useCurrentDate();
 
     const [accountDataSelected, setAccountsDataSelected] = useState();//Aqui estará el objeto con los datos de la cuenta
+    const [accountDocId, setAccountDocId] = useState(null);
+    const [goals, setGoals] = useState([]);
     const [accounts,  setAccounts] = useState([]); // Este es el useState para el Dropdown, no queda muy bien nombrado porque confunde
     const [selectedAccount, setSelectedAccount] = useState(null); // Aqui se guarda el número de la cuenta seleccionada para descpués hacer fetching a ella
     const [ingresos, setIngresos] = useState();
@@ -27,6 +30,14 @@ export default function Dashboard() {
     const [beneficios, setBeneficios] = useState();
     const [total, setTotal] = useState();
     const [objetivo, setObjetivo] = useState();
+
+    //Sin cuenta en la URL, se selecciona la cuenta principal del usuario
+    useEffect(() => {
+        if (numberAccount || !currentUser?.email) return;
+        getPrimaryAccountNumber(currentUser.email)
+            .then((number) => { if (number) setSelectedAccount((prev) => prev ?? number); })
+            .catch((error) => console.error("Error al cargar la cuenta principal:", error));
+    }, [currentUser?.email, numberAccount]);
 
             useEffect(() => {
               if (numberAccount) {
@@ -78,6 +89,8 @@ export default function Dashboard() {
                     const accountSelected = querySnapshot.docs.map(doc => doc.data());
                     
                     setAccountsDataSelected(accountSelected[0])
+                    setAccountDocId(querySnapshot.docs[0]?.id ?? null)
+                    setGoals(accountSelected[0].goals ?? [])
 
                     getIngresosTotales(accountSelected[0]);
                     getRetirosTotales(accountSelected[0]);
@@ -152,6 +165,10 @@ export default function Dashboard() {
             totalRatreats={retiros} totalLoans={prestamos} totalBenefits={beneficios} now={now}
             currency={accountDataSelected?.currency || "EUR"} movements={accountDataSelected?.movements || []}>
             </TableDashboard>
+            {accountDocId && (
+                <GoalsPanel key={accountDocId} hidden={!selectedAccount} accountDocId={accountDocId} goals={goals} balance={total}
+                    currency={accountDataSelected?.currency || "EUR"} onGoalsChange={setGoals} />
+            )}
                 {/** Abajo cuando este en mantenimiento */}
                 <div hidden={!selectedAccount ? false : true} className="m-2 md:mt-2 mt-2 bg-white h-[calc(100%-141px)] md:h-[calc(100vh-89px)] border border-gray-200 rounded-md p-5 flex gap-3 justify-center items-center text-xl md:text-3xl text-gray-500">
                     <h1 className="h1-custom" hidden={selectedAccount ? true : false}>Selecciona una cuenta <span className="pi pi-search" style={screen.width > 500 ? {fontSize: '1.5rem'} : {fontSize: '1rem'}}></span></h1>
