@@ -1,4 +1,4 @@
-import { EllipsisVertical, Pen, Star } from "lucide-react";
+import { Star, Pencil  } from "lucide-react";
 
 export default function CardBank({
   title = "SAVINGS BANK",
@@ -85,8 +85,8 @@ export default function CardBank({
       {primary && <span className="absolute top-2 right-12 rounded-full py-2 text-xs font-semibold text-gray-800"><Star size={20}/></span>}
       {onEdit && (
         <button type="button" aria-label={editLabel} onClick={onEdit}
-          className="absolute top-2 right-2 rounded-full  p-2 text-gray-800 hover:bg-white">
-          <Pen size={20} />
+          className="absolute top-2 right-2 rounded-full  p-2 text-gray-800">
+          <Pencil  size={20} />
         </button>
       )}
     </div>
