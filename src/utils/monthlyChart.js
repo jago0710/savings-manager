@@ -15,7 +15,7 @@ export function getMovementDate(movement) {
         : new Date(NaN);
 }
 
-function monthKey(date) {
+export function monthKey(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
@@ -77,4 +77,41 @@ export function getMonthlyData(movements = [], selectedMonths = []) {
 
 export function getLastSixMonthsData(movements = [], now = new Date()) {
     return getMonthlyData(movements, getRecentMonths(now));
+}
+
+export function monthKeyToDate(key) {
+    const [year, month] = key.split("-").map(Number);
+    return new Date(year, month - 1, 1);
+}
+
+export function getMonthsInRange(startKey, endKey) {
+    const months = [];
+    const cursor = monthKeyToDate(startKey);
+    while (monthKey(cursor) <= endKey) {
+        months.push(monthKey(cursor));
+        cursor.setMonth(cursor.getMonth() + 1);
+    }
+    return months;
+}
+
+// Va desde el primer movimiento hasta el mes actual (o el último movimiento si es posterior)
+export function getDefaultMonthRange(movements = [], now = new Date()) {
+    const currentKey = monthKey(now);
+    const keys = movements
+        .map((movement) => getMovementDate(movement))
+        .filter((date) => !Number.isNaN(date.getTime()))
+        .map((date) => monthKey(date))
+        .sort();
+    if (keys.length === 0) return { startKey: currentKey, endKey: currentKey };
+    const lastKey = keys[keys.length - 1];
+    return { startKey: keys[0], endKey: lastKey > currentKey ? lastKey : currentKey };
+}
+
+export function filterMovementsByMonthRange(movements = [], startKey, endKey) {
+    return movements.filter((movement) => {
+        const date = getMovementDate(movement);
+        if (Number.isNaN(date.getTime())) return false;
+        const key = monthKey(date);
+        return key >= startKey && key <= endKey;
+    });
 }

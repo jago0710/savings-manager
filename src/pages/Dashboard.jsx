@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/Navbar";
 import { Chart } from 'primereact/chart';
 import { Knob } from 'primereact/knob';
@@ -13,6 +13,10 @@ import { useParams } from "react-router";
 import { Recharts } from "../components/Recharts";
 import useCurrentDate from "../hook/useCurrentDate";
 import GoalsPanel from "../components/GoalsPanel";
+import { filterMovementsByMonthRange, getDefaultMonthRange } from "../utils/monthlyChart";
+
+const sumAmounts = (movements, predicate) =>
+    movements.filter(predicate).reduce((total, movement) => parseFloat(total) + parseFloat(movement?.amount), 0);
 
 export default function Dashboard() {
     const currentUser = useUser();
@@ -24,10 +28,16 @@ export default function Dashboard() {
     const [goals, setGoals] = useState([]);
     const [accounts,  setAccounts] = useState([]); // Este es el useState para el Dropdown, no queda muy bien nombrado porque confunde
     const [selectedAccount, setSelectedAccount] = useState(null); // Aqui se guarda el número de la cuenta seleccionada para descpués hacer fetching a ella
-    const [ingresos, setIngresos] = useState();
-    const [retiros, setRetiros] = useState();
-    const [prestamos, setPrestamos] = useState();
-    const [beneficios, setBeneficios] = useState();
+    const [customRange, setCustomRange] = useState(null); // Rango elegido en el filtro; null usa el rango por defecto
+    useEffect(() => setCustomRange(null), [selectedAccount]); // Cada cuenta vuelve a su rango por defecto
+    const movements = accountDataSelected?.movements ?? [];
+    const defaultRange = useMemo(() => getDefaultMonthRange(movements, now), [movements, now]);
+    const range = customRange ?? defaultRange;
+    const rangeMovements = useMemo(() => filterMovementsByMonthRange(movements, range.startKey, range.endKey), [movements, range.startKey, range.endKey]);
+    const ingresos = sumAmounts(rangeMovements, (movement) => movement.description == "Ingresar");
+    const retiros = sumAmounts(rangeMovements, (movement) => movement.description == "Retirar" || movement.description == "Prestamo");
+    const prestamos = sumAmounts(rangeMovements, (movement) => movement.description == "Prestamo");
+    const beneficios = sumAmounts(rangeMovements, (movement) => movement.description == "Retirar");
     const [total, setTotal] = useState();
     const [objetivo, setObjetivo] = useState();
 
@@ -92,10 +102,6 @@ export default function Dashboard() {
                     setAccountDocId(querySnapshot.docs[0]?.id ?? null)
                     setGoals(accountSelected[0].goals ?? [])
 
-                    getIngresosTotales(accountSelected[0]);
-                    getRetirosTotales(accountSelected[0]);
-                    getPrestamosTotales(accountSelected[0]);
-                    getBeneficiosTotales(accountSelected[0]);
                     setTotal(accountSelected[0].total)
                     setObjetivo(accountSelected[0].target)
                 } catch (e){
@@ -108,46 +114,6 @@ export default function Dashboard() {
             }
         }, [currentUser?.email, selectedAccount])
 
-
- const getIngresosTotales = (accountSelected) => {
-    const movementsIngresos = accountSelected.movements.filter((movement) => movement.description == "Ingresar")
-    let total = 0;
-    movementsIngresos.forEach(movement => {
-        total = parseFloat(total) + parseFloat(movement?.amount);
-    });
-
-    setIngresos(total)
- }
-
- const getRetirosTotales = (accountSelected) => {
-    const movementsIngresos = accountSelected.movements.filter((movement) => movement.description == "Retirar" || movement.description == "Prestamo")
-    let total = 0;
-    movementsIngresos.forEach(movement => {
-        total = parseFloat(total) + parseFloat(movement?.amount);
-    });
-
-    setRetiros(total)
- }
- 
- const getPrestamosTotales = (accountSelected) => {
-    const movementsIngresos = accountSelected.movements.filter((movement) => movement.description == "Prestamo")
-    let total = 0;
-    movementsIngresos.forEach(movement => {
-        total = parseFloat(total) + parseFloat(movement?.amount);
-    });
-
-    setPrestamos(total)
- }
-
- const getBeneficiosTotales = (accountSelected) => {
-    const movementsIngresos = accountSelected.movements.filter((movement) => movement.description == "Retirar")
-    let total = 0;
-    movementsIngresos.forEach(movement => {
-        total = parseFloat(total) + parseFloat(movement?.amount);
-    });
-
-    setBeneficios(total)
- }
 
   return (
     <>
@@ -162,8 +128,8 @@ export default function Dashboard() {
             
             <TableDashboard key={selectedAccount}
             hidden={!selectedAccount} totalCurrent={total} totalTarget={objetivo} TotalIncome={ingresos} 
-            totalRatreats={retiros} totalLoans={prestamos} totalBenefits={beneficios} now={now}
-            currency={accountDataSelected?.currency || "EUR"} movements={accountDataSelected?.movements || []}>
+            totalRatreats={retiros} totalLoans={prestamos} totalBenefits={beneficios} range={range} onRangeChange={setCustomRange}
+            currency={accountDataSelected?.currency || "EUR"} movements={rangeMovements}>
             </TableDashboard>
             {accountDocId && (
                 <GoalsPanel key={accountDocId} hidden={!selectedAccount} accountDocId={accountDocId} goals={goals} balance={total}

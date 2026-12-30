@@ -1,9 +1,9 @@
 import { Knob } from "primereact/knob";
-import { MultiSelect } from "primereact/multiselect";
+import { Calendar } from "primereact/calendar";
 import { useState } from "react";
 import { Recharts } from "./Recharts";
 import { formatCurrency } from "../utils/currency";
-import { getMonthOptions, getMonthlyData, getRecentMonths } from "../utils/monthlyChart";
+import { getMonthlyData, getMonthsInRange, monthKey, monthKeyToDate } from "../utils/monthlyChart";
 
 const movementTypeFilters = {
     ingresos: (movement) => movement.description === "Ingresar",
@@ -19,15 +19,22 @@ const movementTypeTitles = {
     beneficios: "Beneficios",
 };
 
-export default function TableDashboard({ hidden, totalCurrent, totalTarget, TotalIncome, totalRatreats, totalLoans, totalBenefits, currency = "EUR", movements = [], now }) {
+export default function TableDashboard({ hidden, totalCurrent, totalTarget, TotalIncome, totalRatreats, totalLoans, totalBenefits, currency = "EUR", movements = [], range, onRangeChange }) {
     const [selectedMovementType, setSelectedMovementType] = useState(null);
-    const [selectedMonths, setSelectedMonths] = useState(null);
 
         const ratio = (Number(totalCurrent) / Number(totalTarget)) * 100;
         const porcentaje = Number.isFinite(ratio) && Number(totalTarget) > 0 ? Number(ratio.toFixed(2)) : null;
-        const months = selectedMonths ?? getRecentMonths(now);
-        const monthOptions = getMonthOptions(movements, now, months);
-        const chartData = getMonthlyData(movements, months);
+        const chartData = getMonthlyData(movements, getMonthsInRange(range.startKey, range.endKey));
+        const changeStart = (value) => {
+            if (!value) return;
+            const key = monthKey(value);
+            onRangeChange({ startKey: key, endKey: key > range.endKey ? key : range.endKey });
+        };
+        const changeEnd = (value) => {
+            if (!value) return;
+            const key = monthKey(value);
+            onRangeChange({ startKey: key < range.startKey ? key : range.startKey, endKey: key });
+        };
         const filteredMovements = movements.filter(movementTypeFilters[selectedMovementType] || (() => false));
         const cardClass = (type) => `w-full h-35 md:h-40 rounded-md border flex justify-around items-center transition-all duration-300 focus-visible:outline-2 focus-visible:outline-blue-600 ${selectedMovementType === type ? "border-blue-600 bg-blue-50 ring-2 ring-blue-200" : "border-gray-200 bg-white hover:scale-102 hover:bg-blue-50 hover:border-gray-300"}`;
       
@@ -57,16 +64,19 @@ export default function TableDashboard({ hidden, totalCurrent, totalTarget, Tota
                 </div>
                 <div className="col-span-2 md:col-span-4 bg-white border border-gray-200 rounded-md p-2">
                         <p className="text-center py-2 text-gray-600">Registros mensuales</p>
-                        <div className="flex justify-center pb-2">
-                            <MultiSelect inputId="dashboard-months" aria-label="Seleccionar meses del gráfico" value={months}
-                                options={monthOptions} onChange={(e) => setSelectedMonths(e.value)}
-                                placeholder="Selecciona meses" selectedItemsLabel="{0} meses seleccionados" maxSelectedLabels={2}
-                                pt={{ input: { value: monthOptions.filter((option) => months.includes(option.value)).map((option) => option.label).join(", ") } }}
-                                className="w-full sm:w-80" />
+                        <div className="flex flex-wrap justify-center items-center gap-2 pb-2">
+                           <div className="flex flex-col gap-2">
+                                <label htmlFor="dashboard-start-month" className="text-sm text-gray-600">Desde</label>
+                                <Calendar inputId="dashboard-start-month" value={monthKeyToDate(range.startKey)} onChange={(e) => changeStart(e.value)}
+                                view="month" dateFormat="mm/yy" showIcon className="w-full" />
+                           </div>
+                            <div className="flex flex-col gap-2">
+                                <label htmlFor="dashboard-end-month" className="text-sm text-gray-600">Hasta</label>
+                                <Calendar inputId="dashboard-end-month" value={monthKeyToDate(range.endKey)} onChange={(e) => changeEnd(e.value)}
+                                    view="month" dateFormat="mm/yy" showIcon className="w-full" />
+                            </div>
                         </div>
-                        {months.length > 0 ? <Recharts data={chartData} /> : (
-                            <p className="py-8 text-center text-gray-500">Selecciona al menos un mes para ver el gráfico.</p>
-                        )}
+                        <Recharts data={chartData} />
                     </div>
 
                 <button type="button" onClick={() => setSelectedMovementType("ingresos")} aria-label="Ver movimientos de ingresos" aria-pressed={selectedMovementType === "ingresos"} className={`${cardClass("ingresos")} text-left flex-col-reverse md:flex-row`}>

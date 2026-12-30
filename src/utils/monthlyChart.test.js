@@ -1,6 +1,25 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { getMonthOptions, getMonthlyData, getMovementDate, getRecentMonths } from "./monthlyChart.js";
+import { filterMovementsByMonthRange, getDefaultMonthRange, getMonthOptions, getMonthlyData, getMonthsInRange, getMovementDate, getRecentMonths } from "./monthlyChart.js";
+
+test("el rango de meses incluye los intermedios y filtra movimientos fuera de él", () => {
+    assert.deepEqual(getMonthsInRange("2025-11", "2026-02"), ["2025-11", "2025-12", "2026-01", "2026-02"]);
+    assert.deepEqual(getMonthsInRange("2026-02", "2025-11"), []);
+    const movements = [
+        { date: "10/10/2025", amount: 1 },
+        { date: "10/11/2025", amount: 2 },
+        { date: "10/2/2026", amount: 3 },
+        { date: "10/3/2026", amount: 4 },
+    ];
+    assert.deepEqual(filterMovementsByMonthRange(movements, "2025-11", "2026-02").map((movement) => movement.amount), [2, 3]);
+});
+
+test("el rango por defecto va del primer movimiento al mes actual o al último movimiento si es posterior", () => {
+    const now = new Date(2026, 1, 15);
+    assert.deepEqual(getDefaultMonthRange([], now), { startKey: "2026-02", endKey: "2026-02" });
+    assert.deepEqual(getDefaultMonthRange([{ date: "1/9/2024" }, { date: "1/1/2025" }], now), { startKey: "2024-09", endKey: "2026-02" });
+    assert.deepEqual(getDefaultMonthRange([{ date: "1/4/2026" }], now), { startKey: "2026-04", endKey: "2026-04" });
+});
 
 test("los meses recientes incluyen el año y cruzan diciembre", () => {
     assert.deepEqual(getRecentMonths(new Date(2026, 1, 15)), [
